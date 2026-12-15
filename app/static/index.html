@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SubMate AI</title>
+<title>등골이 휜다</title>
 <style>
   /* 디자인 방향: 종이 장부 + 스위스식 그리드.
      배경은 종이색, 글자는 잉크색, 구분은 얇은 선으로만 한다.
@@ -281,8 +281,8 @@
 <header class="masthead hidden" id="topbar">
   <div class="masthead-inner">
     <div class="wordmark">
-      <strong>SubMate AI</strong>
-      <span>AI 구독 장부</span>
+      <strong>등골이 휜다</strong>
+      <span>쌔가빠진다</span>
     </div>
     <nav class="tabs" id="nav" aria-label="주요 메뉴">
       <button type="button" data-view="dashboard" class="active">대시보드</button>
@@ -298,8 +298,8 @@
   <!-- 로그인 / 가입 -->
   <section id="auth-view" class="auth-shell hidden">
     <div class="panel flat">
-      <h1>장부 열기</h1>
-      <p class="lede">흩어진 AI 구독을 한 장부에서 확인합니다.</p>
+      <h1>등골 열기</h1>
+      <p class="lede">흩어진 AI 구독료를 한눈에 확인합니다.</p>
       <form id="auth-form">
         <label>이메일<input name="email" type="email" required autocomplete="username"></label>
         <label>비밀번호 (8자 이상)<input name="password" type="password" required minlength="8" autocomplete="current-password"></label>
@@ -343,11 +343,10 @@
       <div class="panel span-12 flat">
         <h2 id="form-title">새 구독 기록</h2>
         <form id="sub-form" class="grid-form">
-          <label>서비스명 *<input name="service_name" required maxlength="100" list="service-suggestions"></label>
-          <datalist id="service-suggestions">
-            <option>ChatGPT</option><option>Claude</option><option>Gemini</option><option>Midjourney</option><option>Perplexity</option>
-          </datalist>
-          <label>요금제명<input name="plan_name" maxlength="100"></label>
+          <label>서비스명 *<input name="service_name" required maxlength="100" list="service-suggestions" autocomplete="off"></label>
+          <datalist id="service-suggestions"></datalist>
+          <label>요금제명<input name="plan_name" maxlength="100" list="plan-suggestions" autocomplete="off"></label>
+          <datalist id="plan-suggestions"></datalist>
           <label>결제 금액 *<input name="amount" type="number" min="0" step="any" required></label>
           <label>결제 통화 *<select name="currency" required></select></label>
           <label>결제 주기 *<select name="billing_cycle" required></select></label>
@@ -457,10 +456,61 @@
       + options.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("");
   }
 
+  // 서비스·요금제 카탈로그: 선택하면 금액, 통화, 결제 주기를 자동으로 채운다
+  let catalog = [];
+
+  function findService(name) {
+    const key = name.trim().toLowerCase();
+    return catalog.find((service) => service.name.toLowerCase() === key) || null;
+  }
+
+  function findPlan(service, planName) {
+    const key = planName.trim().toLowerCase();
+    return service ? service.plans.find((plan) => plan.name.toLowerCase() === key) || null : null;
+  }
+
+  function renderCatalogOptions() {
+    $("#service-suggestions").innerHTML = catalog
+      .map((service) => `<option value="${esc(service.name)}">${esc(service.category)}</option>`).join("");
+  }
+
+  function renderPlanOptions(service) {
+    $("#plan-suggestions").innerHTML = service
+      ? service.plans.map((plan) => `<option value="${esc(plan.name)}">${won(plan.amount, plan.currency)} / ${esc(plan.billing_cycle)}</option>`).join("")
+      : "";
+  }
+
+  function applyPlan(plan) {
+    const form = $("#sub-form");
+    form.amount.value = plan.amount;
+    form.currency.value = plan.currency;
+    form.billing_cycle.value = plan.billing_cycle;
+  }
+
+  function onServiceInput() {
+    const form = $("#sub-form");
+    const service = findService(form.service_name.value);
+    renderPlanOptions(service);
+    if (!service) return;
+    if (service.plans.length === 1 && !form.plan_name.value.trim()) {
+      form.plan_name.value = service.plans[0].name;
+    }
+    const plan = findPlan(service, form.plan_name.value);
+    if (plan) applyPlan(plan);
+  }
+
+  function onPlanInput() {
+    const form = $("#sub-form");
+    const plan = findPlan(findService(form.service_name.value), form.plan_name.value);
+    if (plan) applyPlan(plan);
+  }
+
   async function loadMeta() {
     if (meta) return;
     const res = await api("GET", "/api/meta");
     meta = res.data;
+    catalog = meta.catalog || [];
+    renderCatalogOptions();
     const form = $("#sub-form");
     fillSelect(form.currency, meta.currencies);
     fillSelect(form.billing_cycle, meta.billing_cycles);
@@ -603,6 +653,14 @@
   });
 
   $("#sub-cancel").addEventListener("click", resetForm);
+
+  ["input", "change"].forEach((type) => {
+    $("#sub-form [name=service_name]").addEventListener(type, onServiceInput);
+    $("#sub-form [name=plan_name]").addEventListener(type, onPlanInput);
+  });
+  $("#sub-form [name=plan_name]").addEventListener("focus", () => {
+    renderPlanOptions(findService($("#sub-form [name=service_name]").value));
+  });
 
   $("#sub-form").addEventListener("submit", async (event) => {
     event.preventDefault();

@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from . import domain
+from .catalog import catalog_payload
 from .auth import hash_password, new_token, verify_password
 from .store import EmailTakenError, Store
 
@@ -279,4 +280,5 @@ def _meta() -> dict:
         "statuses": list(domain.STATUSES),
         "purposes": list(domain.PURPOSES),
         "usage_frequencies": list(domain.FREQUENCIES),
+        "catalog": catalog_payload(),
     }

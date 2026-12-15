@@ -200,7 +200,7 @@ class ViewApiTests(ApiTestCase):
     def test_index_page_is_served(self):
         status, body = self.request("GET", "/")
         self.assertEqual(status, 200)
-        self.assertIn(b"SubMate AI", body)
+        self.assertIn("등골이 휜다".encode("utf-8"), body)
 
 
 if __name__ == "__main__":
