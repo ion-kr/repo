@@ -257,6 +257,7 @@
   .auth-shell h1 { font-size: 1.6rem; letter-spacing: -0.03em; margin: 0 0 6px; }
   .auth-shell .lede { color: var(--ink-2); margin: 0 0 20px; }
   .auth-shell form { display: grid; gap: 14px; }
+  .demo .account-only { display: none; }
 
   @media (max-width: 820px) {
     .span-7, .span-5 { grid-column: span 12; }
@@ -390,12 +391,12 @@
   <section id="settings-view" class="hidden">
     <h1 class="page-title">설정</h1>
     <div class="bento">
-      <div class="panel span-7 flat">
+      <div class="panel span-7 flat account-only">
         <h2>계정</h2>
         <p class="muted">이 기기에서 로그인된 상태입니다.</p>
         <div class="actions"><button class="btn" id="logout-btn" type="button">로그아웃</button></div>
       </div>
-      <div class="panel span-5 flat">
+      <div class="panel span-5 flat account-only">
         <h2>계정 삭제</h2>
         <p class="muted">계정과 등록된 구독 정보가 모두 삭제되며 되돌릴 수 없습니다.</p>
         <div class="actions"><button class="btn danger" id="delete-account-btn" type="button">계정 삭제</button></div>
@@ -561,9 +562,9 @@
 
     const currencies = Object.keys(d.monthly_totals);
     $("#hero").innerHTML = currencies.length
-      ? currencies.map((c, i) => `
-          <p class="${i === 0 ? "hero-num" : "hero-num hero-num-sub"}">${won(d.monthly_totals[c], c)}</p>
-          <p class="hero-sub">연간 환산 <span class="num">${won(d.yearly_totals[c], c)}</span>${currencies.length > 1 ? ` · ${esc(c)} 기준` : ""}</p>`).join("")
+      ? `<p class="hero-num">${won(d.monthly_total_krw, "KRW")}</p>
+          <p class="hero-sub">월 평균 지출 (원화 환산) · 연간 ${won(d.monthly_total_krw * 12, "KRW")}</p>
+          <p class="hero-sub">${currencies.map((c) => `${esc(c)} 결제분 ${won(d.monthly_totals[c], c)}`).join(" · ")} · 1달러 = ${won(d.usd_to_krw, "KRW")} 기준</p>`
       : `<p class="hero-num">-</p><p class="hero-sub">지출 집계 대상 구독이 없습니다. 구독을 등록하면 여기에 합계가 나타납니다.</p>`;
 
     $("#fact-count").innerHTML = `${d.service_count}<small> 개</small>`;
@@ -745,11 +746,17 @@
     btn.addEventListener("click", () => setView(btn.dataset.view));
   });
 
-  if (token) {
-    enter();
-  } else {
+  async function start() {
+    await loadMeta();
+    if (meta.demo_mode) {
+      document.body.classList.add("demo");
+      return enter();
+    }
+    if (token) return enter();
     show("auth-view");
   }
+
+  start();
 })();
 </script>
 </body>

@@ -35,11 +35,25 @@ class ApiError(Exception):
         self.errors = errors
 
 
-def create_server(db_path: str, host: str, port: int, today_provider=date.today) -> ThreadingHTTPServer:
+DEMO_EMAIL = "demo@submate.local"
+
+
+def create_server(db_path: str, host: str, port: int, today_provider=date.today, demo_mode: bool = False) -> ThreadingHTTPServer:
     server = ThreadingHTTPServer((host, port), SubMateHandler)
     server.store = Store(db_path)
     server.today_provider = today_provider
+    server.demo_mode = demo_mode
     return server
+
+
+def _demo_user(store: Store) -> dict:
+    """데모 모드에서 모든 방문자가 함께 쓰는 공용 계정. 로그인 없이 바로 쓴다."""
+    user = store.find_user_by_email(DEMO_EMAIL)
+    if user is None:
+        salt, digest = hash_password(new_token())
+        store.create_user(DEMO_EMAIL, salt, digest)
+        user = store.find_user_by_email(DEMO_EMAIL)
+    return user
 
 
 class SubMateHandler(BaseHTTPRequestHandler):
@@ -84,7 +98,7 @@ class SubMateHandler(BaseHTTPRequestHandler):
 
     def _route_api(self, method: str, path: str):
         if path == "/api/meta" and method == "GET":
-            return 200, _meta()
+            return 200, {**_meta(), "demo_mode": self.server.demo_mode}
         if path == "/api/auth/register" and method == "POST":
             return self._register()
         if path == "/api/auth/login" and method == "POST":
@@ -152,6 +166,8 @@ class SubMateHandler(BaseHTTPRequestHandler):
         return 200, {"token": token, "user": {"id": user["id"], "email": user["email"]}}
 
     def _require_user(self) -> tuple[dict, str]:
+        if self.server.demo_mode:
+            return _demo_user(self.server.store), ""
         header = self.headers.get("Authorization", "")
         if not header.startswith("Bearer "):
             raise ApiError(401, "UNAUTHORIZED", "로그인이 필요합니다.")

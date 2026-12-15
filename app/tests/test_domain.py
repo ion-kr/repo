@@ -117,6 +117,17 @@ class SummaryTests(unittest.TestCase):
         self.assertNotIn("KRW", summary["monthly_totals"])
         self.assertAlmostEqual(summary["yearly_totals"]["USD"], 360)
 
+    def test_monthly_total_converts_usd_and_krw_into_one_krw_figure(self):
+        subs = [
+            make_subscription(service_name="ChatGPT", amount=20, currency="USD", billing_cycle="월간"),
+            make_subscription(service_name="넷플릭스", amount=13500, currency="KRW", billing_cycle="월간"),
+            make_subscription(service_name="Claude", amount=120, currency="USD", billing_cycle="연간"),
+        ]
+        summary = domain.summarize(subs, TODAY)
+        expected = (20 + 10) * domain.USD_TO_KRW + 13500
+        self.assertAlmostEqual(summary["monthly_total_krw"], expected)
+        self.assertEqual(summary["usd_to_krw"], domain.USD_TO_KRW)
+
     def test_service_count_excludes_ended_subscriptions(self):
         subs = [
             make_subscription(service_name="A"),

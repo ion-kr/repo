@@ -25,6 +25,8 @@ LOW_USAGE_FREQUENCY = "거의 사용 안 함"
 
 MONTHS_PER_YEAR = 12
 WEEKS_PER_YEAR = 52
+# 합계를 원화로 환산할 때 쓰는 기본 환율(1 USD = 원). 실제 환율과 다르면 이 값을 고친다.
+USD_TO_KRW = 1400
 PAYMENT_NOTICE_DAYS = 3
 TRIAL_NOTICE_DAYS = 3
 SERVICE_NAME_MAX = 100
@@ -206,6 +208,15 @@ def upcoming_payments(subs: list[dict], today: date) -> list[dict]:
     return sorted(items, key=lambda item: item["next_billing_date"])
 
 
+def to_krw(amount: float, currency: str) -> float:
+    """금액을 원화로 환산한다. 지원하지 않는 통화는 원화로 보지 않고 예외를 낸다."""
+    if currency == "KRW":
+        return float(amount)
+    if currency == "USD":
+        return amount * USD_TO_KRW
+    raise ValueError(f"unknown currency: {currency}")
+
+
 def summarize(subs: list[dict], today: date) -> dict:
     """대시보드 지표 (기획서 7.1, F-07)."""
     monthly_totals: dict[str, float] = {}
@@ -218,6 +229,8 @@ def summarize(subs: list[dict], today: date) -> dict:
         "as_of": today.isoformat(),
         "service_count": sum(1 for s in subs if s["status"] != ENDED_STATUS),
         "monthly_totals": {c: _round(v) for c, v in monthly_totals.items()},
+        "monthly_total_krw": _round(sum(to_krw(v, c) for c, v in monthly_totals.items())),
+        "usd_to_krw": USD_TO_KRW,
         "yearly_totals": {c: _round(v * MONTHS_PER_YEAR) for c, v in monthly_totals.items()},
         "service_shares": service_shares(subs),
         "upcoming": upcoming_payments(subs, today),
